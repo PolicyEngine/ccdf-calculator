@@ -583,7 +583,7 @@ describe('fetchApiMetadata', () => {
 
     const second = await api.fetchApiMetadata();
     expect(second).toBe(first);
-    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL]);
+    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL].sort());
   });
 
   it('sends both reads before either answers', async () => {
@@ -607,7 +607,7 @@ describe('fetchApiMetadata', () => {
 
     const metadata = api.fetchApiMetadata();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL]);
+    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL].sort());
 
     pendingAnswers.forEach((answer) => answer());
     await expect(metadata).resolves.toMatchObject({ version: '1.764.6' });

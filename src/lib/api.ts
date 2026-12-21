@@ -206,8 +206,9 @@ function writeSessionCache(metadata: ApiMetadata): void {
 /**
  * Read the deployed model's metadata once per session: the variable names
  * from API v2's catalog (`getVariables`), and the policyengine-us version
- * from the country metadata (`getMetadata`), both at once. Each answer is
- * several megabytes, so only the version and the variable names are kept.
+ * from the country metadata (`getMetadata`), both at once. The answers are
+ * megabytes long (the country metadata holds every parameter too), so only
+ * the version and the variable names are kept.
  * It fails, keeping nothing, when either read fails.
  */
 export function fetchApiMetadata(): Promise<ApiMetadata> {

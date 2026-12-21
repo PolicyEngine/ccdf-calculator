@@ -570,7 +570,7 @@ describe('fetchApiMetadata', () => {
     vi.unstubAllGlobals();
   });
 
-  it("reads the variable names from API v2's catalog and the version from the country metadata, and fetches once", async () => {
+  it("reads the variable names from API v2's catalog and the version from the country metadata, each once", async () => {
     const fetchMock = stubMetadataReads({
       catalogVariables: () => jsonResponse(catalogVariablesAnswer(['md_ccs', 'employment_income'])),
       countryMetadata: () => jsonResponse(countryMetadataAnswer('1.764.6')),

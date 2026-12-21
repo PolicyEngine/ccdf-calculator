@@ -3,7 +3,6 @@ import {
   calculateButtonLabel,
   calculateLive,
   calculationPauseCountdown,
-  fetchApiMetadata,
   householdCalculationPauseReason,
   householdCalculationPauseRemaining,
   householdCalculationPauseSeconds,
@@ -500,33 +499,161 @@ describe('calculateLive and the shared limit on calculations', () => {
   });
 });
 
+const COUNTRY_METADATA_URL = 'https://www.policyengine.org/api/metadata/us';
+const CATALOG_VARIABLES_URL =
+  'https://www.policyengine.org/api/metadata/v2/model-catalog/variables?country_id=us';
+
+/** The dashboard API's answer to API v2's variables read, holding these names. */
+function catalogVariablesAnswer(variableNames: readonly string[]) {
+  return {
+    status: 'ok',
+    message: null,
+    result: {
+      policyengine_version: '6.25.2',
+      catalog_format: 2,
+      variables: variableNames.map((variableName) => ({
+        name: variableName,
+        label: variableName,
+        entity: 'spm_unit',
+        definition_period: 'month',
+      })),
+      part_parameter_values: {},
+    },
+  };
+}
+
+/**
+ * The dashboard API's answer to the country metadata read. Its variables
+ * differ from the catalog's, so a test can tell which read the names came from.
+ */
+function countryMetadataAnswer(version: string) {
+  return {
+    status: 'ok',
+    message: null,
+    result: {
+      version,
+      variables: { only_in_country_metadata: { label: 'x' } },
+      parameters: { huge: true },
+    },
+  };
+}
+
+/** A stubbed `fetch` that answers the two metadata reads by URL. */
+function stubMetadataReads(answers: {
+  catalogVariables: () => Response;
+  countryMetadata: () => Response;
+}) {
+  const fetchMock = vi.fn(async (requestUrl: string) => {
+    if (requestUrl === CATALOG_VARIABLES_URL) return answers.catalogVariables();
+    if (requestUrl === COUNTRY_METADATA_URL) return answers.countryMetadata();
+    throw new Error(`Unexpected request to ${requestUrl}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function requestedUrls(fetchMock: ReturnType<typeof vi.fn>): string[] {
+  return fetchMock.mock.calls.map(([requestUrl]) => String(requestUrl)).sort();
+}
+
+/**
+ * `./api` loaded again, so its once-per-session metadata starts empty. Each
+ * test of `fetchApiMetadata` reads it through this.
+ */
+async function freshApiModule() {
+  vi.resetModules();
+  return import('./api');
+}
+
 describe('fetchApiMetadata', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps only the version and variable names, and fetches once', async () => {
-    const fetchMock = vi.fn(async () =>
-      jsonResponse({
-        status: 'ok',
-        message: null,
-        result: {
-          version: '1.764.6',
-          variables: { md_ccs: { label: 'x' }, employment_income: { label: 'y' } },
-          parameters: { huge: true },
-        },
-      }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
+  it("reads the variable names from API v2's catalog and the version from the country metadata, and fetches once", async () => {
+    const fetchMock = stubMetadataReads({
+      catalogVariables: () => jsonResponse(catalogVariablesAnswer(['md_ccs', 'employment_income'])),
+      countryMetadata: () => jsonResponse(countryMetadataAnswer('1.764.6')),
+    });
+    const api = await freshApiModule();
 
-    const first = await fetchApiMetadata();
+    const first = await api.fetchApiMetadata();
     expect(first.version).toBe('1.764.6');
     expect(first.variables).toEqual(new Set(['md_ccs', 'employment_income']));
 
-    const second = await fetchApiMetadata();
+    const second = await api.fetchApiMetadata();
     expect(second).toBe(first);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [metadataUrl] = fetchMock.mock.calls[0] as unknown as [string];
-    expect(metadataUrl).toBe('https://www.policyengine.org/api/metadata/us');
+    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL]);
+  });
+
+  it('sends both reads before either answers', async () => {
+    const pendingAnswers: Array<() => void> = [];
+    const fetchMock = vi.fn(
+      (requestUrl: string) =>
+        new Promise<Response>((resolve) => {
+          pendingAnswers.push(() =>
+            resolve(
+              jsonResponse(
+                requestUrl === CATALOG_VARIABLES_URL
+                  ? catalogVariablesAnswer(['md_ccs'])
+                  : countryMetadataAnswer('1.764.6'),
+              ),
+            ),
+          );
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = await freshApiModule();
+
+    const metadata = api.fetchApiMetadata();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL]);
+
+    pendingAnswers.forEach((answer) => answer());
+    await expect(metadata).resolves.toMatchObject({ version: '1.764.6' });
+  });
+
+  it('says which variables the live model lacks, from the catalog', async () => {
+    const withoutEligibility = Array.from(ALL_VARIABLES).filter(
+      (variableName) => variableName !== 'md_ccs_eligible',
+    );
+    const fetchMock = stubMetadataReads({
+      catalogVariables: () => jsonResponse(catalogVariablesAnswer(withoutEligibility)),
+      countryMetadata: () => jsonResponse(countryMetadataAnswer('1.764.6')),
+    });
+    const api = await freshApiModule();
+
+    const metadata = await api.fetchApiMetadata();
+    expect(api.missingVariables(MD_CONFIG, metadata)).toEqual(['md_ccs_eligible']);
+    await expect(
+      api.calculateLive({
+        config: MD_CONFIG,
+        household: household(),
+        year: 2026,
+        referenceMonth: '2026-10',
+        metadata,
+      }),
+    ).rejects.toThrow('The live API runs policyengine-us 1.764.6, which does not include md_ccs_eligible.');
+    // The two metadata reads, and no household calculation.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails when the variables read fails, keeps nothing, and reads again next time', async () => {
+    let variablesReadFails = true;
+    const fetchMock = stubMetadataReads({
+      catalogVariables: () =>
+        variablesReadFails
+          ? jsonResponse({ status: 'error', message: 'API v2 did not answer in time.', result: null }, 504)
+          : jsonResponse(catalogVariablesAnswer(['md_ccs'])),
+      countryMetadata: () => jsonResponse(countryMetadataAnswer('1.764.6')),
+    });
+    const api = await freshApiModule();
+
+    await expect(api.fetchApiMetadata()).rejects.toThrow('API v2 did not answer in time.');
+
+    variablesReadFails = false;
+    const metadata = await api.fetchApiMetadata();
+    expect(metadata.variables).toEqual(new Set(['md_ccs']));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

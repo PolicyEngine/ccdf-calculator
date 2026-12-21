@@ -656,4 +656,38 @@ describe('fetchApiMetadata', () => {
     expect(metadata.variables).toEqual(new Set(['md_ccs']));
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
+
+  it('fails when the country metadata read fails, keeps nothing, and reads again next time', async () => {
+    let countryMetadataReadFails = true;
+    const fetchMock = stubMetadataReads({
+      catalogVariables: () => jsonResponse(catalogVariablesAnswer(['md_ccs'])),
+      countryMetadata: () =>
+        countryMetadataReadFails
+          ? jsonResponse({ status: 'error', message: 'API v1 did not answer in time.', result: null }, 504)
+          : jsonResponse(countryMetadataAnswer('1.764.6')),
+    });
+    const api = await freshApiModule();
+
+    await expect(api.fetchApiMetadata()).rejects.toThrow('API v1 did not answer in time.');
+
+    countryMetadataReadFails = false;
+    const metadata = await api.fetchApiMetadata();
+    expect(metadata.version).toBe('1.764.6');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('gives callers that ask before the answers arrive the same pair of reads', async () => {
+    const fetchMock = stubMetadataReads({
+      catalogVariables: () => jsonResponse(catalogVariablesAnswer(['md_ccs'])),
+      countryMetadata: () => jsonResponse(countryMetadataAnswer('1.764.6')),
+    });
+    const api = await freshApiModule();
+
+    const [firstCaller, secondCaller] = await Promise.all([
+      api.fetchApiMetadata(),
+      api.fetchApiMetadata(),
+    ]);
+    expect(secondCaller).toBe(firstCaller);
+    expect(requestedUrls(fetchMock)).toEqual([CATALOG_VARIABLES_URL, COUNTRY_METADATA_URL].sort());
+  });
 });

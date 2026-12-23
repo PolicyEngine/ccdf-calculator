@@ -204,8 +204,12 @@ function writeSessionCache(metadata: ApiMetadata): void {
 }
 
 /**
- * Fetch the model metadata once per session. The payload is several megabytes,
- * so only the version and the variable names are kept.
+ * Read the deployed model's metadata once per session: the variable names
+ * from API v2's catalog (`getVariables`), and the policyengine-us version
+ * from the country metadata (`getMetadata`), both at once. The answers are
+ * megabytes long (the country metadata holds every parameter too), so only
+ * the version and the variable names are kept.
+ * It fails, keeping nothing, when either read fails.
  */
 export function fetchApiMetadata(): Promise<ApiMetadata> {
   if (memory) return Promise.resolve(memory);
@@ -216,11 +220,13 @@ export function fetchApiMetadata(): Promise<ApiMetadata> {
   }
   if (inFlight) return inFlight;
 
-  inFlight = policyengine
-    .getMetadata<{ version?: string; variables?: Record<string, unknown> } | null>('us')
-    .then((result) => {
-      const version = result?.version ?? 'unknown';
-      const variables = new Set(Object.keys(result?.variables ?? {}));
+  inFlight = Promise.all([
+    policyengine.getVariables('us'),
+    policyengine.getMetadata<{ version?: string } | null>('us'),
+  ])
+    .then(([catalog, countryMetadata]) => {
+      const version = countryMetadata?.version ?? 'unknown';
+      const variables = new Set(catalog.variables.map((variable) => variable.name));
       const metadata: ApiMetadata = { version, variables };
       memory = metadata;
       writeSessionCache(metadata);

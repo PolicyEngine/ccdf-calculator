@@ -32,8 +32,9 @@ Two measures come out of that:
     and does not depend on whether the family currently pays for care.
     `potential_annual_subsidy` is the model's payment if every one of them
     used care at the assumed charge: an upper bound, not spending.
-  * **paid-care subset**: the same, restricted to units that report positive
-    child care expenses in the survey (mode `paid_care`). This is the
+  * **paid-care subset**: child counts, family counts and subsidy totals
+    cover only families with a child under 13 and positive reported child
+    care expenses, using those expenses (mode `paid_care`). This is the
     closer analogue to a caseload, but CPS expense reporters skew high
     income and small states have only tens of sampled units, so per-state
     values are noisy; `sample_units` is reported so the UI can grey them.
@@ -164,18 +165,18 @@ def main():
         unit_in_scope = np.asarray(sim.populations["spm_unit"].any(hours_p > 0))
         out = {}
         for st in sorted(set(state)):
-            mask = state == st
+            mask = (state == st) & unit_in_scope
             pmask = state_p == st
             out[st] = {
                 "eligible_families": float(paid[mask].sum()),
                 "annual_subsidy": float(subsidy[mask].sum()),
                 "eligible_children": float(((subsidy_p > 0) & is_child)[pmask].sum()),
                 "children_in_scope": float(is_child[pmask].sum()),
-                "sample_units": int((mask & unit_in_scope).sum()),
+                "sample_units": int(mask.sum()),
             }
         national = {
-            "eligible_families": float(paid.sum()),
-            "annual_subsidy": float(subsidy.sum()),
+            "eligible_families": float(paid[unit_in_scope].sum()),
+            "annual_subsidy": float(subsidy[unit_in_scope].sum()),
             "eligible_children": float(((subsidy_p > 0) & is_child).sum()),
             "children_in_scope": float(is_child.sum()),
         }

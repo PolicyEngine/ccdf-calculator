@@ -20,9 +20,9 @@ and DC run with Child Care and Development Fund (CCDF) money, as encoded in
   income cutoff (in dollars, % of the federal poverty guideline and % of
   state median income) for a reference household, plus every program
   parameter as encoded with its source reference.
-- **Population impact**: children and families who would qualify in each
-  state from the Microcosm microsimulation, set against the children each
-  state actually served in ACF's latest CCDF data tables.
+- **Population impact** compares children under 13 in families receiving a
+  modeled subsidy in 2026 with the average monthly number of children each
+  state served in FY2023, as reported by ACF.
 
 Household estimates use **October 2026** and upstream policyengine-us **2.23.5**
 (commit pinned in `scripts/requirements.txt`). Monthly figures use that month,

@@ -180,11 +180,12 @@ export interface PolicyIndex {
   states: Record<string, StatePolicy>;
 }
 
-/** Families reporting child care expenses in the CPS: a subset of the eligible. */
+/** Families with under-13s and positive CPS child care expenses, including nonrecipients. */
 export interface ImpactPaidCare {
+  /** Under-13s in these families with a positive modeled family subsidy. */
   eligible_children: number;
   eligible_families: number;
-  /** Annual subsidy for this subset only; still potential, not spending. */
+  /** Hypothetical annual subsidy using reported expenses. */
   annual_subsidy: number;
   children_in_paid_care: number;
   /** Unweighted sampled units with paid care in the state. */
@@ -194,9 +195,10 @@ export interface ImpactPaidCare {
 }
 
 export interface ImpactStateRow {
+  /** Under-13s in families with a positive modeled subsidy, including siblings. */
   eligible_children: number;
   eligible_families: number;
-  /** Upper bound if every eligible child used care at the assumed charge. */
+  /** Hypothetical annual subsidy under the full-time care assumptions. */
   potential_annual_subsidy: number;
   children_under_13: number;
   /** `eligible_children / children_under_13`. */

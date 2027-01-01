@@ -4,7 +4,7 @@ import Impact from '@/components/Impact';
 export const metadata: Metadata = {
   title: 'Child care subsidy population impact by state | PolicyEngine',
   description:
-    'Estimated eligible children, eligible families and the potential annual child care subsidy by state, from the PolicyEngine microsimulation.',
+    'State estimates of children in families receiving a modeled subsidy, the number of qualifying families and the potential annual child care subsidy.',
   alternates: { canonical: 'https://policyengine.org/us/ccdf-calculator/impact' },
 };
 

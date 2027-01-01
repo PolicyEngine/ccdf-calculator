@@ -93,8 +93,8 @@ the files drift from the state grid.
 
 Children and families each state actually funded, transcribed from ACF's
 CCDF data tables (Table 1, average monthly adjusted number served), so the
-Population impact page can set the model's eligible population against a
-caseload. Hand-maintained: acf.gov blocks automated fetches.
+Population impact page can compare children served with children in
+qualifying families. Hand-maintained: acf.gov blocks automated fetches.
 
 ```jsonc
 {
@@ -237,9 +237,9 @@ annual income at which the model still pays a positive subsidy.
                "paid_care": {"eligible_children": 0, "eligible_families": 0, "annual_subsidy": 0, "children_in_paid_care": 0}},
   "states": {
     "IL": {
-      "eligible_children": 0,          // headline: under-13s with working parents the model would pay if they used full-time care
+      "eligible_children": 0,          // under-13s in families with a positive modeled subsidy
       "eligible_families": 0,
-      "potential_annual_subsidy": 0,   // upper bound if all of them used care at the assumed charge; not spending
+      "potential_annual_subsidy": 0,   // hypothetical annual subsidy under assumed full-time care
       "children_under_13": 0,
       "eligible_share": 0.0,           // eligible_children / children_under_13
       "paid_care": {                   // subset of families reporting child care expenses in the CPS
@@ -269,8 +269,11 @@ bound in all table columns and is excluded from finite cutoff maps/rankings.
 household grid. A visible warning identifies an older population run. Its
 `eligible_children` legacy key counts under-13 children in families with a
 positive subsidy, not individually eligible children. UI labels use “children
-in qualifying families.” The served ratio compares different years and is not
-a measured current take-up rate. Annual population results still include model
+in qualifying families.” The ratio compares children served in an average month
+of `source.fiscal_year` with children in qualifying families in the model's
+`year`. It does not measure current take-up. Both annual subsidy fields describe
+hypothetical scenarios, with reported expenses used for paid care. Neither
+measures spending or establishes an upper bound. Annual results include model
 coverage gaps (including South Dakota before August 2026) and need a separate
 validated regeneration/sensitivity analysis. No national totals were changed
 in the October household refresh.

@@ -25,21 +25,20 @@ state pays nothing. This script imputes:
 
 Two measures come out of that:
 
-  * **eligible population** (headline): children under 13 whose parents pass
-    the activity test and whose family the model would pay a positive
-    subsidy if the child were in full-time care. This mirrors how federal
-    eligibility estimates are built (ACF's "federally eligible children")
-    and does not depend on whether the family currently pays for care.
-    `potential_annual_subsidy` is the model's payment if every one of them
-    used care at the assumed charge: an upper bound, not spending.
+  * **children in qualifying families** (headline): children under 13 with
+    assigned care hours whose family receives a positive modeled subsidy.
+    This includes siblings who may not individually qualify, whether or
+    not the family currently pays for care.
   * **paid-care subset**: child counts, family counts and subsidy totals
     cover only families with a child under 13 and positive reported child
-    care expenses, using those expenses (mode `paid_care`). This is the
-    closer analogue to a caseload, but CPS expense reporters skew high
+    care expenses, using those expenses (mode `paid_care`). The same
+    family-based count applies. CPS expense reporters skew high
     income and small states have only tens of sampled units, so per-state
     values are noisy; `sample_units` is reported so the UI can grey them.
 
-Neither is a caseload. Actual CCDF caseloads are far lower because of
+Both annual subsidy totals are hypothetical scenarios under their respective
+care assumptions. Neither measures spending or establishes an upper bound.
+Neither count is a caseload. Actual CCDF caseloads are far lower because of
 funding limits, waitlists and take-up.
 
 Requirements

@@ -16,7 +16,7 @@ import type {
   Metadata,
 } from '@/lib/types';
 
-/** Columns of the headline table: the model's eligible population and ACF's caseload. */
+/** Headline columns for qualifying families and ACF's caseload. */
 type HeadlineMetricId =
   | 'eligible_share'
   | 'eligible_children'
@@ -47,11 +47,11 @@ type HeadlineRow = ImpactStateRow & {
   served_per_100: number | null;
 };
 
-const HEADLINE_COLUMNS: Column<HeadlineMetricId>[] = [
+const headlineColumns = (ratioLabel: string): Column<HeadlineMetricId>[] => [
   { id: 'eligible_share', label: 'Share of under-13s in qualifying families', format: (v) => fmtPercent(v, 1) },
   { id: 'eligible_children', label: 'Children in qualifying families', format: fmtCount },
   { id: 'served_children', label: 'Children served (ACF)', format: fmtCount },
-  { id: 'served_per_100', label: 'Observed served / modeled children (%)', format: (v) => v.toFixed(1) },
+  { id: 'served_per_100', label: ratioLabel, format: (v) => v.toFixed(1) },
   { id: 'eligible_families', label: 'Families who would qualify', format: fmtCount },
   { id: 'children_under_13', label: 'Children under 13', format: fmtCount },
   { id: 'potential_annual_subsidy', label: 'Potential subsidy scenario', format: fmtCurrencyCompact },
@@ -116,9 +116,9 @@ function NotComputed({ metadata }: { metadata: Metadata | null }) {
     <section className="results-panel">
       <h2>Population estimates are not computed yet</h2>
       <p>
-        This page will show, for each state, how many children and families the model would pay
-        a child care subsidy to and the potential subsidy that comes to over a year, from the
-        Microcosm microsimulation in <code>scripts/microsim.py</code>. Until that run is
+        This page will show how many families in each state would receive a modeled child care
+        subsidy, how many children under 13 live in those families and the potential annual
+        subsidy from the Microcosm microsimulation in <code>scripts/microsim.py</code>. Until that run is
         published to <code>public/data/impact.json</code>, only the calculator and the state
         comparison are available.
       </p>
@@ -128,8 +128,8 @@ function NotComputed({ metadata }: { metadata: Metadata | null }) {
           National totals for qualifying families and the children living in them and the potential annual
           subsidy, alongside the children each state actually served.
         </li>
-        <li>A map and a ranked bar chart of the eligible share of children under 13 by state.</li>
-        <li>A sortable table of every state&rsquo;s eligible population.</li>
+        <li>A map and a ranked bar chart of the share of children under 13 in qualifying families by state.</li>
+        <li>A sortable table of qualifying families and their children by state.</li>
         <li>
           A secondary view of the families that already report paying for child care in the CPS.
         </li>
@@ -141,8 +141,8 @@ function NotComputed({ metadata }: { metadata: Metadata | null }) {
         ))}
       </ul>
       <p>
-        States run waiting lists and fund a limited number of children, so these counts describe
-        an eligible population rather than a caseload.
+        States run waiting lists and fund a limited number of children, so actual caseloads
+        can differ from the modeled counts.
         {metadata
           ? ` The rules behind them are policyengine-us ${metadata.policyengine_us_version} for ${metadata.year}.`
           : ''}
@@ -188,11 +188,13 @@ export default function Impact() {
   );
   const hasData = rows.length > 0;
   const hasServed = served !== null;
+  const ratioLabel = served && impact
+    ? `FY${served.source.fiscal_year} served / modeled ${impact.year} children in qualifying families (%)`
+    : '';
   // The served columns exist only when the ACF file loaded.
   const { columns, mapMetricIds, metric } = useMemo(() => {
-    const shown = hasServed
-      ? HEADLINE_COLUMNS
-      : HEADLINE_COLUMNS.filter((item) => !item.id.startsWith('served'));
+    const all = headlineColumns(ratioLabel);
+    const shown = hasServed ? all : all.filter((item) => !item.id.startsWith('served'));
     const ids = hasServed
       ? MAP_METRIC_IDS
       : MAP_METRIC_IDS.filter((id) => !id.startsWith('served'));
@@ -201,7 +203,7 @@ export default function Impact() {
       mapMetricIds: ids,
       metric: shown.find((item) => item.id === metricId) ?? shown[0],
     };
-  }, [hasServed, metricId]);
+  }, [hasServed, metricId, ratioLabel]);
   const minSample = impact?.min_sample_units ?? DEFAULT_MIN_SAMPLE;
   const smallSampleNote = `fewer than ${minSample} sampled families; unreliable`;
 
@@ -343,7 +345,7 @@ export default function Impact() {
                   )}
                   {hasServed ? (
                     <div className="stat-tile">
-                      <span className="stat-label">Observed served / modeled children (%)</span>
+                      <span className="stat-label">{ratioLabel}</span>
                       <span className="stat-tile-value">
                         {nationalPer100 === null ? '—' : nationalPer100.toFixed(1)}
                       </span>
@@ -425,7 +427,7 @@ export default function Impact() {
               </section>
 
               <section className="results-panel">
-                <h2>Ranked by {metric.label.toLowerCase()}</h2>
+                <h2>Ranked by {metric.id === 'served_per_100' ? metric.label : metric.label.toLowerCase()}</h2>
                 <RankingChart
                   rows={rankingRows}
                   selectedState={rankingRows[0]?.code ?? ''}
@@ -514,7 +516,9 @@ export default function Impact() {
                       <span className="stat-tile-value">
                         {fmtCurrencyCompact(nationalPaidCare.annual_subsidy)}
                       </span>
-                      <span className="stat-tile-note">Upper bound; not spending</span>
+                      <span className="stat-tile-note">
+                        Hypothetical annual scenario using reported expenses, not actual spending
+                      </span>
                     </div>
                   </div>
                 ) : null}

@@ -90,11 +90,12 @@ passes take about five minutes. The `policyengine` package itself pins an
 older model (1.764.6 at 5.3.0) that lacks 14 state programs, which is why
 the dev model is used and recorded in the output.
 
-Headline measure: children under 13 whose parents all work at least 20
-hours a week and whom the model would pay for if they used full-time care
-at $1,500 per child per month. National result: 16.9 million eligible
-children (31% of children under 13) in 9.4 million families; potential
-annual subsidy $151 billion if all of them used care (an upper bound).
+The 2026 model counts 16.9 million children under 13 (31.4% of that age
+group) in 9.4 million families with a positive modeled subsidy. This includes
+siblings who may not individually qualify. The model assumes full-time care
+at $1,500 per child per month or the family's reported expenses if higher.
+The $151 billion annual estimate is a hypothetical scenario. It measures
+neither actual spending nor a validated upper bound.
 Restricting to families that report child care expenses in the CPS gives
 3.2 million children and $10.0 billion, but CPS expense reporters skew
 high-income and small states have 30 to 90 sampled families, so that
@@ -113,10 +114,10 @@ subset is shown as secondary with sample sizes.
   rule since 2023-12-17), so its subsidy can exceed the charge. Out of
   pocket is therefore `min(charge, max(copay, charge - subsidy))`, and a
   copay is shown only for eligible households.
-- The Population impact page sets the model's eligible population against
-  ACF's published caseload (FY 2023 Table 1, `scripts/acf_served.py`) so
-  the $151B upper bound is read next to the 1.6 million children actually
-  served.
+- The Population impact page compares the 1.6 million children served in
+  an average month of FY2023 (ACF Table 1, `scripts/acf_served.py`) with
+  modeled 2026 children in qualifying families. The years differ, so the
+  ratio cannot measure current take-up.
 - The Compare page reads one `compare/{structure}_{charge}.json` per
   selection (`build_compare.py`) instead of all 51 state files.
 - Tests: `bun run test` (vitest) and `bun run test:py` (pytest, no

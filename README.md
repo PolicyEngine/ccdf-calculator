@@ -92,16 +92,6 @@ bun run test        # vitest: grid lookup, interpolation, situation builder, API
 bun run test:py     # pytest: state contract, generated data vs docs/DATA_CONTRACT.md
 ```
 
-The default Vitest pattern only includes `.test.ts`. To run the population
-page tests as well, use the Vitest API.
-
-```bash
-node --input-type=module -e 'import { startVitest } from "vitest/node";
-const ctx = await startVitest("test", [], { watch: false, fileParallelism: false,
-  include: ["src/**/*.test.ts", "src/components/Impact.test.tsx"] });
-await ctx.close()'
-```
-
 The data-only Python suite needs only `pytest` (`pip install -r scripts/requirements-dev.txt`);
 it does not import policyengine-us. `src/lib/__fixtures__/situations.json`
 pins the household description shared by `scripts/calculator.py` and
